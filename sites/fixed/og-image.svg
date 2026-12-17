@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Black backdrop with iridescent light">
+  <rect width="1200" height="630" fill="#020305" />
+  <rect x="64" y="64" width="1072" height="502" rx="32" fill="#06080c" stroke="rgba(255,255,255,0.1)" />
+  <circle cx="900" cy="220" r="220" fill="url(#g)" fill-opacity="0.35" />
+  <circle cx="320" cy="438" r="210" fill="url(#g)" fill-opacity="0.2" />
+  <path d="M320 168c120 82 232 212 334 368-92 35-194 55-320 55-67 0-132-12-188-36 38-103 93-210 174-387Z" fill="url(#g)" fill-opacity="0.25" />
+  <defs>
+    <linearGradient id="g" x1="220" y1="140" x2="1040" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="40%" stop-color="#7aa2ff" />
+      <stop offset="100%" stop-color="#3947ff" />
+    </linearGradient>
+  </defs>
+</svg>

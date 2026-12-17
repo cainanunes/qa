@@ -1,0 +1,86 @@
+# O ícone da aba em navegadores limpos, na versão com defeito e na corrigida do caina.design.
+# Passa se o detector achar a linha fina no Safari da versão antiga e o desenho pequeno em todo o resto.
+name: Favicon
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: favicon-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Capture
+        run: |
+          fail=0
+          python3 scripts/capture_tab.py --dist sites/broken --browser safari --out shots/broken-safari-mac.png --host 127.0.0.1 --port 4173 || fail=1
+          python3 scripts/capture_tab.py --dist sites/fixed --browser safari --out shots/fixed-safari-mac.png --host localhost --port 4174 || fail=1
+          python3 scripts/capture_tab.py --dist sites/fixed --browser chrome --out shots/fixed-chrome-mac.png --host localhost --port 4175 || fail=1
+          exit $fail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots-mac, path: shots/, retention-days: 14 }
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Capture
+        run: |
+          fail=0
+          python scripts/capture_tab.py --dist sites/fixed --browser chrome --out shots/fixed-chrome-windows.png --port 4173 || fail=1
+          python scripts/capture_tab.py --dist sites/fixed --browser edge --out shots/fixed-edge-windows.png --port 4174 || fail=1
+          exit $fail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots-windows, path: shots/, retention-days: 14 }
+
+  compare:
+    needs: [mac, windows]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: shots-*, path: shots, merge-multiple: true }
+      - run: pip install --quiet "opencv-python-headless==4.*" numpy
+      - name: Compare
+        run: |
+          python3 scripts/detect_favicon.py fixtures/safari-thin.png --icons icons --expect thin
+          python3 scripts/detect_favicon.py fixtures/chrome-small.png --icons icons --expect small
+          mkdir -p crops; fail=0
+          { echo '| Captura | Esperado | Resultado | Detalhe |'; echo '|---|---|---|---|'; } >> "$GITHUB_STEP_SUMMARY"
+          while read -r shot expect; do
+            code=0
+            out=$(python3 scripts/detect_favicon.py "shots/$shot.png" --icons icons --top 0.35 --expect "$expect" --out "crops/$shot.png") || code=$?
+            case $code in 0) verdict='✅ como esperado' ;; 1) verdict='❌ diferente' ;; *) verdict='⚠️ inconclusivo' ;; esac
+            [ "$code" = 0 ] || fail=1
+            echo "$shot $verdict $out"
+            echo "| $shot | $expect | $verdict | \`$out\` |" >> "$GITHUB_STEP_SUMMARY"
+          done <<'LIST'
+          broken-safari-mac thin
+          fixed-safari-mac small
+          fixed-chrome-mac small
+          fixed-chrome-windows small
+          fixed-edge-windows small
+          LIST
+          exit $fail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: crops, path: crops/, retention-days: 14, if-no-files-found: ignore }
