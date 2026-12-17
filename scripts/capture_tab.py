@@ -33,12 +33,25 @@ def open_browser(name, urls):
                 time.sleep(5)
         else:
             app = {'chrome': 'Google Chrome', 'edge': 'Microsoft Edge'}[name]
-            run(['open', '-na', app, '--args', *flags], check=True)
+            # Direto no executável: na primeira abertura, `open` pode travar por mais de um minuto.
+            print('$', app, *flags, flush=True)
+            subprocess.Popen([f'/Applications/{app}.app/Contents/MacOS/{app}', *flags],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     elif sys.platform == 'win32':
         exe = {'chrome': 'chrome', 'edge': 'msedge'}[name]
         run(['cmd', '/c', 'start', '', exe, *flags], check=True)
     else:
         sys.exit('Só macOS e Windows.')
+
+
+def wait_for_page(path, limit=150):
+    """Espera o navegador pedir a página: a primeira abertura numa máquina nova pode demorar."""
+    end = time.time() + limit
+    while time.time() < end:
+        if any(f'GET {path} ' in r for r in requests):
+            return
+        time.sleep(1)
+    print(f'A página {path} não foi pedida em {limit} s.', flush=True)
 
 
 def close_browser(name):
@@ -73,6 +86,7 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         open_browser(a.browser, [f'http://{a.host}:{a.port}/?tab={n}' for n in (1, 2)])
+        wait_for_page('/?tab=2')
         time.sleep(12)
         screenshot(out)
         close_browser(a.browser)
